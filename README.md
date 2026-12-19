@@ -16,14 +16,14 @@ running at the time of writing. Known gaps:
   about 0.25 C lower. An ice-water test would settle it.
 - The battery characteristic is published as its raw first byte (`battery_raw`); its meaning is unknown.
 - I don't know whether the BLE address belongs to the probe or the block.
-- The proxy needs Linux with BlueZ and passwordless `sudo hcitool`. It will not run on an ESP32.
+- The proxy needs Linux with BlueZ and the `CAP_NET_RAW` capability. It will not run on an ESP32.
 - Only tested with the iPhone app. Android is untested.
 
 ## Install
 
 ```sh
 uv sync                  # bridge only
-uv sync --extra proxy    # plus the GATT proxy (Linux)
+uv sync --extra proxy    # plus the GATT proxy (Linux, installs bless)
 cp contrib/meater.env.example ~/meater.env && chmod 600 ~/meater.env
 ```
 
@@ -34,17 +34,19 @@ meater-bridge scan       # find the MEATER+ address, put it in MEATER_ADDR
 meater-bridge discover   # dump GATT services and values
 meater-bridge sample     # print decoded readings
 meater-bridge bridge     # publish to MQTT (phone app must be closed)
-meater-bridge proxy      # bridge + imitate the block for the phone app
+meater-proxy             # bridge + imitate the block for the phone app (Linux)
 ```
 
-Configuration is by environment variables (see `contrib/meater.env.example`): `MQTT_HOST`,
-`MQTT_PORT`, `MQTT_USER`, `MQTT_PASS`, `MQTT_TOPIC`, `MEATER_ADDR`.
+Configuration is by environment variables or a `.env` file, validated with pydantic-settings (see
+`contrib/meater.env.example`): `MQTT_HOST`, `MQTT_PORT`, `MQTT_USER`, `MQTT_PASS`, `MQTT_TOPIC`,
+`MEATER_ADDR`, and optionally `HCI_DEV` (adapter index, default 0) and `MEATER_MFR`.
 
 MQTT payload on `MQTT_TOPIC` (retained), plus `MQTT_TOPIC/online` (`1`/`0`, last will `0`):
 
 ```json
-{"tip_c": 33.66, "ambient_c": 28.6, "internal_min_c": 33.66, "internal_max_c": 33.91,
- "s0_c": 33.66, "...": "...", "s5_c": 28.6, "raw_hex": "...", "battery_raw": 11, "ts": 1766140000}
+{"s0_c": 33.66, "s1_c": 33.75, "s2_c": 33.91, "s3_c": 33.8, "s4_c": 33.7, "s5_c": 28.6,
+ "raw_hex": "...", "battery_raw": 11, "ts": 1766140000,
+ "tip_c": 33.66, "ambient_c": 28.6, "internal_min_c": 33.66, "internal_max_c": 33.91}
 ```
 
 ## Protocol notes
@@ -63,7 +65,9 @@ company id `0x037b`.
 ## Proxy notes
 
 - BlueZ's advertising API cannot fit name, 128-bit UUID and manufacturer data into 31 bytes, so
-  advertising is done with raw HCI (`hcitool cmd 0x08 ...`) and re-enabled every 3 s.
+  advertising is done with LE controller commands over a raw HCI socket (`hci.py`, stdlib only; the
+  same thing `hcitool cmd` does) and re-enabled every 3 s. The socket needs `CAP_NET_RAW`, which the
+  systemd unit grants as an ambient capability, so no sudo is involved.
 - **iPhone shows "Pair with MEATER+" repeatedly.** BlueZ's `battery` plugin reads the iPhone's Battery
   Service, gets `Insufficient Authentication` and sends an SMP Security Request. Run
   `bluetoothd --noplugin=battery` (see `contrib/noplugin-battery.conf`).

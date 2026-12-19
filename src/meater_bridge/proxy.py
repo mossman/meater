@@ -11,21 +11,25 @@ seconds, so a supervisor (systemd) can restart it.
 
 from __future__ import annotations
 
+import argparse
 import asyncio
 import logging
+import sys
 import time
 from typing import TYPE_CHECKING, Any
 
 from bleak import BleakClient, BleakScanner
+from bless import BlessServer, GATTAttributePermissions
+from bless import GATTCharacteristicProperties as P
+from bless.backends.bluezdbus.dbus.application import BlueZGattApplication
 
 from . import advertising
+from .config import Settings
 from .mqtt import Publisher
-from .protocol import BATT_UUID, SERVICE_UUID, TEMP_UUID, decode_battery, decode_temp
+from .protocol import BATT_UUID, SERVICE_UUID, TEMP_UUID, Reading, decode_battery
 
 if TYPE_CHECKING:
     from bleak.backends.characteristic import BleakGATTCharacteristic
-
-    from .config import Settings
 
 log = logging.getLogger("meater.proxy")
 
@@ -36,13 +40,21 @@ OP_TIMEOUT = 8  # per GATT read; the real link needs ~2 s per operation
 SUBSCRIBE_TIMEOUT = 10
 
 
+PROP_MAP = {
+    "read": P.read,
+    "write": P.write,
+    "write-without-response": P.write_without_response,
+    "notify": P.notify,
+    "indicate": P.indicate,
+}
+
+
 class ProxyError(RuntimeError):
     """The proxy cannot continue and should be restarted."""
 
 
 def _patch_bless_advertising() -> None:
     """Let bless register the GATT application and set the adapter name only."""
-    from bless.backends.bluezdbus.dbus.application import BlueZGattApplication
 
     async def start_advertising(self: Any, adapter: Any) -> None:
         await self.set_name(adapter, self.app_name)
@@ -91,24 +103,14 @@ class Proxy:
 
     async def _mirror(self) -> None:
         """Create a local GATT server with the same characteristics and current values."""
-        from bless import BlessServer, GATTAttributePermissions
-        from bless import GATTCharacteristicProperties as P
-
-        prop_map = {
-            "read": P.read,
-            "write": P.write,
-            "write-without-response": P.write_without_response,
-            "notify": P.notify,
-            "indicate": P.indicate,
-        }
         svc = next(s for s in self.real.services if s.uuid.lower() == SERVICE_UUID)
         self.server = BlessServer(name="MEATER+", loop=self.loop)
         await self.server.add_new_service(SERVICE_UUID)
         for ch in svc.characteristics:
             props = P(0)
             for p in ch.properties:
-                if p in prop_map:
-                    props |= prop_map[p]
+                if p in PROP_MAP:
+                    props |= PROP_MAP[p]
             perm = GATTAttributePermissions(0)
             if "read" in ch.properties:
                 perm |= GATTAttributePermissions.readable
@@ -165,7 +167,9 @@ class Proxy:
             self.last_temp = now
             if now - self.last_pub >= PUBLISH_EVERY:
                 self.last_pub = now
-                self.pub.reading(decode_temp(data), self.battery)
+                self.pub.reading(
+                    Reading.from_bytes(data, battery_raw=self.battery, ts=int(time.time()))
+                )
 
     async def _subscribe(self) -> None:
         for u, ch in self.chars.items():
@@ -218,3 +222,26 @@ class Proxy:
 
 async def run(settings: Settings, *, forward_writes: bool = False) -> None:
     await Proxy(settings, forward_writes=forward_writes).run()
+
+
+def main(argv: list[str] | None = None) -> None:
+    parser = argparse.ArgumentParser(
+        prog="meater-proxy",
+        description="Imitate the MEATER block for the phone app while publishing to MQTT.",
+    )
+    parser.add_argument("-v", "--verbose", action="store_true", help="debug logging")
+    parser.add_argument(
+        "--forward-writes",
+        action="store_true",
+        help="forward the app's GATT writes to the real device (default: log only)",
+    )
+    args = parser.parse_args(argv)
+    logging.basicConfig(
+        level=logging.DEBUG if args.verbose else logging.INFO,
+        format="%(asctime)s %(message)s",
+    )
+    try:
+        asyncio.run(run(Settings(), forward_writes=args.forward_writes))
+    except ProxyError as e:
+        log.error("%s; exiting", e)
+        sys.exit(1)

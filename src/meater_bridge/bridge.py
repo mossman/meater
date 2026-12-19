@@ -15,7 +15,7 @@ from bleak.backends.device import BLEDevice
 
 from .config import Settings
 from .mqtt import Publisher
-from .protocol import BATT_UUID, TEMP_UUID, decode_battery, decode_temp
+from .protocol import BATT_UUID, TEMP_UUID, Reading, decode_battery
 
 log = logging.getLogger("meater.bridge")
 
@@ -73,8 +73,11 @@ async def sample(settings: Settings, seconds: int = 20) -> None:
     async with BleakClient(dev) as c:
         end = time.monotonic() + seconds
         while time.monotonic() < end:
-            t = decode_temp(bytes(await c.read_gatt_char(TEMP_UUID)))
-            print(t.sensors_c, t.raw_hex, flush=True)
+            data = bytes(await c.read_gatt_char(TEMP_UUID))
+            print(
+                Reading.from_bytes(data, battery_raw=None, ts=int(time.time())).model_dump_json(),
+                flush=True,
+            )
             await asyncio.sleep(1)
 
 
@@ -92,11 +95,13 @@ async def run(settings: Settings) -> None:
                 battery: int | None = None
                 n = 0
                 while c.is_connected:
-                    temps = decode_temp(bytes(await c.read_gatt_char(TEMP_UUID)))
+                    data = bytes(await c.read_gatt_char(TEMP_UUID))
                     if n % BATTERY_EVERY == 0:
                         battery = decode_battery(bytes(await c.read_gatt_char(BATT_UUID)))
                     n += 1
-                    log.info("%s", pub.reading(temps, battery))
+                    reading = Reading.from_bytes(data, battery_raw=battery, ts=int(time.time()))
+                    pub.reading(reading)
+                    log.info("%s", reading.model_dump_json())
                     await asyncio.sleep(POLL_SECONDS)
         except Exception as e:
             log.warning("error: %s; reconnecting in 10s", e)

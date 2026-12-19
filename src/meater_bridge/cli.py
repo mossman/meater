@@ -5,7 +5,6 @@ from __future__ import annotations
 import argparse
 import asyncio
 import logging
-import sys
 
 from . import __version__, bridge
 from .config import Settings
@@ -23,12 +22,6 @@ def build_parser() -> argparse.ArgumentParser:
     s = sub.add_parser("sample", help="print decoded readings without MQTT")
     s.add_argument("--seconds", type=int, default=20)
     sub.add_parser("bridge", help="publish readings to MQTT (phone app must be closed)")
-    pr = sub.add_parser("proxy", help="bridge plus a GATT server so the phone app keeps working")
-    pr.add_argument(
-        "--forward-writes",
-        action="store_true",
-        help="forward the app's GATT writes to the real device (default: log only)",
-    )
     return p
 
 
@@ -38,7 +31,7 @@ def main(argv: list[str] | None = None) -> None:
         level=logging.DEBUG if args.verbose else logging.INFO,
         format="%(asctime)s %(message)s",
     )
-    settings = Settings.from_env()
+    settings = Settings()
     match args.command:
         case "scan":
             asyncio.run(bridge.scan())
@@ -48,11 +41,3 @@ def main(argv: list[str] | None = None) -> None:
             asyncio.run(bridge.sample(settings, args.seconds))
         case "bridge":
             asyncio.run(bridge.run(settings))
-        case "proxy":
-            from . import proxy
-
-            try:
-                asyncio.run(proxy.run(settings, forward_writes=args.forward_writes))
-            except proxy.ProxyError as e:
-                logging.getLogger("meater.proxy").error("%s; exiting", e)
-                sys.exit(1)

@@ -9,6 +9,8 @@ requires-python = ">=3.11"
 dependencies = [
     "bleak>=0.22",
     "paho-mqtt>=2.0",
+    "pydantic>=2.7",
+    "pydantic-settings>=2.3",
 ]
 
 [project.optional-dependencies]
@@ -17,6 +19,7 @@ proxy = ["bless>=0.3; sys_platform == 'linux'"]
 
 [project.scripts]
 meater-bridge = "meater_bridge.cli:main"
+meater-proxy = "meater_bridge.proxy:main"
 
 [build-system]
 requires = ["uv_build>=0.14,<0.15"]
@@ -36,12 +39,11 @@ ignore = ["PLR0913", "PLR2004"]
 
 [tool.ruff.lint.per-file-ignores]
 "tests/*" = ["S101"]
-# bless is Linux only, so the proxy is imported lazily
-"src/meater_bridge/cli.py" = ["PLC0415"]
-"src/meater_bridge/proxy.py" = ["PLC0415"]
 
 [tool.ty.environment]
 python-version = "3.11"
+# The proxy and raw HCI code are Linux only.
+python-platform = "linux"
 
 [tool.ty.analysis]
 # bless is Linux only and not installed on other platforms.
