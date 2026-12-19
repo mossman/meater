@@ -90,5 +90,13 @@ class Reading(BaseModel):
 
 
 def decode_battery(data: bytes) -> int:
-    """First byte, raw: its meaning on the 2 Plus is not understood yet."""
-    return data[0]
+    """First two bytes as a big-endian number, e.g. 09 b6 -> 2486.
+
+    Working hypothesis, not confirmed: millivolts of the probe battery. Seen on one probe:
+    0x09e3 (2531) for hours, then 0x09b6 (2486) shortly before the app warned about low
+    battery. The remaining three bytes (09 05 02) are constant and not understood.
+    """
+    if len(data) < 2:
+        msg = f"battery payload too short: {len(data)} bytes"
+        raise ValueError(msg)
+    return int.from_bytes(data[:2], "big")

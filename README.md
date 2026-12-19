@@ -14,7 +14,8 @@ running at the time of writing. Known gaps:
 
 - The temperature conversion is `raw / 32`, checked against the app at 0 C (ice and snow slush) and
   about 33 C. Two points only, so accuracy elsewhere (for example at 70 C) is unconfirmed.
-- The battery characteristic is published as its raw first byte (`battery_raw`); its meaning is unknown.
+- The battery characteristic is published as `battery_raw`: its first two bytes as a big-endian number
+  (2531, later 2486). Probably millivolts, but unconfirmed, and the other three bytes are not understood.
 - I don't know whether the BLE address belongs to the probe or the block.
 - The proxy needs Linux with BlueZ and the `CAP_NET_RAW` capability. It will not run on an ESP32.
 - Only tested with the iPhone app. Android is untested.
@@ -56,7 +57,7 @@ Service `c9e2746c-59f1-4e54-a0dd-e1e54555cf8b`:
 | Characteristic | Notes |
 | --- | --- |
 | `7edda774-045e-4bbf-909b-45d1991a2876` | temperature, notify. 12 bytes: six little-endian uint16, degrees C = v/32. s0 is the sensor at the tip end, s1-s4 are further up the probe, s5 is ambient. Checked at 0 C and about 33 C against the app. |
-| `2adb4877-68d8-4884-bd3c-d83853bf27b8` | battery, notify. Bytes not understood. |
+| `2adb4877-68d8-4884-bd3c-d83853bf27b8` | battery, notify. 5 bytes, e.g. `09b6090502`: first two big-endian (probably mV), the rest constant. Changes only every few hours. Not the original MEATER's 2-byte percentage. |
 | others | `22db81c4`, `bb9b2404`, `370aabe7`, `e03c6ccc`, `575d3bf1`, `caf28e64`, `b3e02c20`, `1cbff55e`, `00002a05` (indicate, subscribing fails with ATT 0x80, so it is polled). The iPhone app only read characteristics and wrote `00` to `575d3bf1` once. |
 
 Advertisement: name `MEATER+`, services `180a` and the 128-bit service above, manufacturer data

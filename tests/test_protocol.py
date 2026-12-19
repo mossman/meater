@@ -50,7 +50,9 @@ def test_reading_too_short() -> None:
 
 
 def test_decode_battery() -> None:
-    assert decode_battery(bytes.fromhex("0b05090000")) == 0x0B
+    assert decode_battery(bytes.fromhex("09b6090502")) == 2486
+    with pytest.raises(ValueError, match="too short"):
+        decode_battery(b"\x09")
 
 
 def test_settings_defaults() -> None:

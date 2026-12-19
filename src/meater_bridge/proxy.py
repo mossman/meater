@@ -127,6 +127,9 @@ class Proxy:
                     val = bytearray(await self._read(ch))
                 except Exception as e:
                     log.warning("initial read %s failed: %s", ch.uuid, e)
+                else:
+                    if ch.uuid.lower() == BATT_UUID:
+                        self.battery = decode_battery(bytes(val))
             await self.server.add_new_characteristic(SERVICE_UUID, ch.uuid, props, val, perm)
             self.chars[ch.uuid.lower()] = ch
             log.info("mirrored %s %s = %s", ch.uuid, ch.properties, bytes(val).hex())
@@ -197,7 +200,10 @@ class Proxy:
             notifies = "notify" in ch.properties or "indicate" in ch.properties
             if "read" in ch.properties and (u in self.notify_failed or not notifies):
                 try:
-                    self._push(u, await self._read(ch))
+                    data = await self._read(ch)
+                    self._push(u, data)
+                    if u == BATT_UUID:
+                        self.battery = decode_battery(data)
                 except Exception as e:
                     log.warning("poll %s: %r", u, e)
 
