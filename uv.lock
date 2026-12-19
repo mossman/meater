@@ -138,9 +138,9 @@ provides-extras = ["proxy"]
 
 [package.metadata.requires-dev]
 dev = [
-    { name = "pytest", specifier = ">=8" },
-    { name = "ruff" },
-    { name = "ty" },
+    { name = "pytest", specifier = ">=9" },
+    { name = "ruff", specifier = ">=0.17" },
+    { name = "ty", specifier = ">=1.5" },
 ]
 
 [[package]]
