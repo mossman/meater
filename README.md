@@ -12,8 +12,8 @@ access, and by default does not forward anything the app writes.
 Works for me: one MEATER 2 Plus, one Raspberry Pi 4 (BlueZ 5.x), one iPhone. About a day of
 running at the time of writing. Known gaps:
 
-- The temperature conversion `(raw + 8) / 32` is **unverified** on the 2 Plus. The app may read
-  about 0.25 C lower. An ice-water test would settle it.
+- The temperature conversion is `raw / 32`, checked against the app at 0 C (ice and snow slush) and
+  about 33 C. Two points only, so accuracy elsewhere (for example at 70 C) is unconfirmed.
 - The battery characteristic is published as its raw first byte (`battery_raw`); its meaning is unknown.
 - I don't know whether the BLE address belongs to the probe or the block.
 - The proxy needs Linux with BlueZ and the `CAP_NET_RAW` capability. It will not run on an ESP32.
@@ -55,7 +55,7 @@ Service `c9e2746c-59f1-4e54-a0dd-e1e54555cf8b`:
 
 | Characteristic | Notes |
 | --- | --- |
-| `7edda774-045e-4bbf-909b-45d1991a2876` | temperature, notify. 12 bytes: six little-endian uint16, degrees C = (v+8)/32. s0 tip side (coldest internal), s1-s4 other internal, s5 ambient. Validated with a warm-water test. |
+| `7edda774-045e-4bbf-909b-45d1991a2876` | temperature, notify. 12 bytes: six little-endian uint16, degrees C = v/32. s0 is the sensor at the tip end, s1-s4 are further up the probe, s5 is ambient. Checked at 0 C and about 33 C against the app. |
 | `2adb4877-68d8-4884-bd3c-d83853bf27b8` | battery, notify. Bytes not understood. |
 | others | `22db81c4`, `bb9b2404`, `370aabe7`, `e03c6ccc`, `575d3bf1`, `caf28e64`, `b3e02c20`, `1cbff55e`, `00002a05` (indicate, subscribing fails with ATT 0x80, so it is polled). The iPhone app only read characteristics and wrote `00` to `575d3bf1` once. |
 

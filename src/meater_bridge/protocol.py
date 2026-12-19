@@ -16,20 +16,20 @@ BATT_UUID = "2adb4877-68d8-4884-bd3c-d83853bf27b8"
 SENSORS = 6
 TEMP_BYTES = SENSORS * 2
 
-# Raw value to degrees C. The +8 offset comes from community work on the original
-# MEATER and is UNVERIFIED on the 2 Plus (the app may read ~0.25 C lower).
-RAW_OFFSET = 8
+# Raw value to degrees C is raw / 32, with no offset. Checked against the phone app on a
+# MEATER 2 Plus: an ice and snow slush (app: 0.0 C) reads raw 0-3, and a glass at about
+# 33 C matched the app to 0.1 C. (The original MEATER formula adds 8; that is wrong here.)
 RAW_DIVISOR = 32.0
 
 
 def raw_to_c(v: int) -> float:
-    return round((v + RAW_OFFSET) / RAW_DIVISOR, 2)
+    return round(v / RAW_DIVISOR, 2)
 
 
 class Reading(BaseModel):
     """One temperature notification, as published to MQTT.
 
-    s0 is the tip side (coldest internal), s1-s4 are further internal sensors and
+    s0 is the sensor at the tip end, s1-s4 are further up the probe and
     s5 is ambient (handle end).
     """
 

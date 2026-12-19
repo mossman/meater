@@ -13,26 +13,27 @@ def _pack(*values: int) -> bytes:
     return b"".join(v.to_bytes(2, "little") for v in values)
 
 
-RAW = _pack(1056, 1064, 1072, 1060, 1058, 888)
+RAW = _pack(1056, 1064, 1072, 1056, 1064, 896)
 
 
 def test_raw_to_c() -> None:
-    assert raw_to_c(1056) == pytest.approx(33.25)
+    assert raw_to_c(1056) == pytest.approx(33.0)
+    assert raw_to_c(0) == 0.0
 
 
 def test_reading_from_bytes() -> None:
     r = Reading.from_bytes(RAW, battery_raw=11, ts=100)
-    assert (r.tip_c, r.internal_min_c, r.internal_max_c, r.ambient_c) == (33.25, 33.25, 33.75, 28.0)
-    assert r.s2_c == 33.75
+    assert (r.tip_c, r.internal_min_c, r.internal_max_c, r.ambient_c) == (33.0, 33.0, 33.5, 28.0)
+    assert r.s2_c == 33.5
     assert r.raw_hex == RAW.hex()
 
 
 def test_reading_json_payload_is_flat() -> None:
     payload = json.loads(Reading.from_bytes(RAW, battery_raw=None, ts=100).model_dump_json())
-    assert payload["tip_c"] == 33.25
+    assert payload["tip_c"] == 33.0
     assert payload["ambient_c"] == 28.0
-    assert payload["internal_min_c"] == 33.25
-    assert payload["internal_max_c"] == 33.75
+    assert payload["internal_min_c"] == 33.0
+    assert payload["internal_max_c"] == 33.5
     assert payload["battery_raw"] is None
     assert {f"s{i}_c" for i in range(6)} <= payload.keys()
 
