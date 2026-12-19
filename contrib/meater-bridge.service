@@ -9,7 +9,7 @@ Conflicts=meater-proxy.service
 User=meater
 EnvironmentFile=/etc/meater-bridge.env
 ExecStart=/opt/meater-bridge/.venv/bin/meater-bridge bridge
-ExecStopPost=-/usr/bin/bluetoothctl disconnect AA:BB:CC:DD:EE:FF
+ExecStopPost=-/usr/bin/bluetoothctl disconnect ${MEATER_ADDR}
 Restart=always
 RestartSec=10
 

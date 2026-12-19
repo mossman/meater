@@ -39,6 +39,7 @@ POLL_EVERY = 30  # seconds between refreshes of characteristics that do not noti
 PUBLISH_EVERY = 5  # seconds between MQTT messages
 OP_TIMEOUT = 8  # per GATT read; the real link needs ~2 s per operation
 SUBSCRIBE_TIMEOUT = 10
+DISCONNECT_TIMEOUT = 10
 
 
 PROP_MAP = {
@@ -87,7 +88,18 @@ class Proxy:
         finally:
             self.pub.online(False)
             await asyncio.to_thread(advertising.stop, self.settings)
+            await self._disconnect()
             self.pub.close()
+
+    async def _disconnect(self) -> None:
+        """Release the real device: it accepts one central, and a stale link hides it."""
+        real: BleakClient | None = getattr(self, "real", None)
+        if real is None or not real.is_connected:
+            return
+        try:
+            await asyncio.wait_for(real.disconnect(), DISCONNECT_TIMEOUT)
+        except (TimeoutError, BleakError, OSError) as e:
+            log.warning("could not disconnect from the real device: %r", e)
 
     async def _connect(self) -> None:
         addr = self.settings.meater_addr

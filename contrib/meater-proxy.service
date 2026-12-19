@@ -1,4 +1,4 @@
-# Edit User, paths and the BLE address, then: sudo systemctl enable --now meater-proxy
+# Edit User and paths, then: sudo systemctl enable --now meater-proxy
 [Unit]
 Description=MEATER+ GATT proxy and MQTT bridge
 After=bluetooth.target network-online.target
@@ -13,8 +13,9 @@ ExecStart=/opt/meater-bridge/.venv/bin/meater-proxy
 AmbientCapabilities=CAP_NET_RAW
 CapabilityBoundingSet=CAP_NET_RAW
 NoNewPrivileges=yes
-# Drop the BLE link on every exit so the next start finds the device.
-ExecStopPost=-/usr/bin/bluetoothctl disconnect AA:BB:CC:DD:EE:FF
+# The proxy disconnects itself on a clean exit; this covers a crash or SIGKILL, which would
+# leave a stale BLE link and hide the device from the next start.
+ExecStopPost=-/usr/bin/bluetoothctl disconnect ${MEATER_ADDR}
 Restart=always
 RestartSec=15
 
