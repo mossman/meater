@@ -1,11 +1,16 @@
 # meater-bridge
 
+NOTE: 100% vibe-coded project.
+
 Read a **MEATER 2 Plus** over Bluetooth and publish the temperatures to MQTT. Optionally run
 as a **GATT proxy** that imitates the MEATER block, so the phone app keeps working at the same
 time (the real block accepts only one BLE connection).
 
 Unaffiliated with MEATER / Apption Labs. It talks only to your own device over BLE, uses no cloud
 access, and by default does not forward anything the app writes.
+
+## Gotchas
+* If meater app in phone is monitoring when this service starts, it can't get connection. Close the app first.
 
 ## Status
 
@@ -16,7 +21,6 @@ running at the time of writing. Known gaps:
   about 33 C. Two points only, so accuracy elsewhere (for example at 70 C) is unconfirmed.
 - The battery characteristic is published as `battery_raw`: its first two bytes as a big-endian number
   (2531, later 2486). Probably millivolts, but unconfirmed, and the other three bytes are not understood.
-- I don't know whether the BLE address belongs to the probe or the block.
 - The proxy needs Linux with BlueZ and the `CAP_NET_RAW` capability. It will not run on an ESP32.
 - Only tested with the iPhone app. Android is untested.
 
