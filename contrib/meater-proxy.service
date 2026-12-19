@@ -1,0 +1,19 @@
+# Edit User, paths and the BLE address, then: sudo systemctl enable --now meater-proxy
+[Unit]
+Description=MEATER+ GATT proxy and MQTT bridge
+After=bluetooth.target network-online.target
+Wants=bluetooth.target network-online.target
+Conflicts=meater-bridge.service
+
+[Service]
+User=meater
+EnvironmentFile=/etc/meater-bridge.env
+ExecStart=/opt/meater-bridge/.venv/bin/meater-bridge proxy
+# Stop advertising and drop the BLE link on every exit so the next start finds the device.
+ExecStopPost=-/usr/bin/sudo -n /usr/bin/hcitool -i hci0 cmd 0x08 0x000a 00
+ExecStopPost=-/usr/bin/bluetoothctl disconnect AA:BB:CC:DD:EE:FF
+Restart=always
+RestartSec=15
+
+[Install]
+WantedBy=multi-user.target

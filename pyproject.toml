@@ -1,0 +1,62 @@
+[project]
+name = "meater-bridge"
+version = "0.1.0"
+description = "MEATER 2 Plus BLE to MQTT bridge, with an optional GATT proxy that lets the phone app keep working"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.11"
+dependencies = [
+    "bleak>=0.22",
+    "paho-mqtt>=2.0",
+]
+
+[project.optional-dependencies]
+# The proxy needs BlueZ, so it is Linux only.
+proxy = ["bless>=0.3; sys_platform == 'linux'"]
+
+[project.scripts]
+meater-bridge = "meater_bridge.cli:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/meater_bridge"]
+
+[dependency-groups]
+dev = ["pytest>=8", "ruff", "ty"]
+
+[tool.ruff]
+line-length = 100
+src = ["src", "tests"]
+extend-exclude = ["legacy"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "UP", "B", "SIM", "RUF", "ASYNC", "PL", "C4", "PT", "S"]
+ignore = ["PLR0913", "PLR2004"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["S101"]
+# bless is Linux only, so the proxy is imported lazily
+"src/meater_bridge/cli.py" = ["PLC0415"]
+"src/meater_bridge/proxy.py" = ["PLC0415"]
+
+[tool.ty.environment]
+python-version = "3.11"
+
+[tool.ty.analysis]
+# bless is Linux only and not installed on other platforms.
+allowed-unresolved-imports = ["bless", "bless.**"]
+
+[tool.ty.src]
+include = ["src", "tests"]
+exclude = ["legacy"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.uv]
+# bless pins a Windows dependency that conflicts with bleak; the proxy is Linux only anyway.
+environments = ["sys_platform == 'linux'", "sys_platform == 'darwin'"]
