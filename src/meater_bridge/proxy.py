@@ -14,6 +14,7 @@ from __future__ import annotations
 import argparse
 import asyncio
 import logging
+import signal
 import sys
 import time
 from typing import TYPE_CHECKING, Any
@@ -80,6 +81,11 @@ class Proxy:
 
     async def run(self) -> None:
         _patch_bless_advertising()
+        # SIGTERM (systemctl stop) would otherwise kill the process without running `finally`.
+        task = asyncio.current_task()
+        if task is not None:
+            for sig in (signal.SIGTERM, signal.SIGINT):
+                self.loop.add_signal_handler(sig, task.cancel)
         try:
             await self._connect()
             await self._mirror()
@@ -98,6 +104,7 @@ class Proxy:
             return
         try:
             await asyncio.wait_for(real.disconnect(), DISCONNECT_TIMEOUT)
+            log.info("disconnected from the real device")
         except (TimeoutError, BleakError, OSError) as e:
             log.warning("could not disconnect from the real device: %r", e)
 
@@ -268,3 +275,5 @@ def main(argv: list[str] | None = None) -> None:
     except ProxyError as e:
         log.error("%s; exiting", e)
         sys.exit(1)
+    except asyncio.CancelledError:  # SIGTERM or Ctrl-C: cleanup already ran in Proxy.run
+        log.info("stopped")
