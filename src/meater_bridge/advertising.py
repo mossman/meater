@@ -76,6 +76,8 @@ def start(settings: Settings) -> None:
 def stop(settings: Settings) -> None:
     try:
         _set_enabled(settings, on=False)
+    except HciError:  # was not advertising
+        log.debug("advertising was not enabled")
     except OSError as e:
         log.warning("could not stop advertising: %s", e)
 
