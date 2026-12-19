@@ -19,6 +19,7 @@ import time
 from typing import TYPE_CHECKING, Any
 
 from bleak import BleakClient, BleakScanner
+from bleak.exc import BleakError
 from bless import BlessServer, GATTAttributePermissions
 from bless import GATTCharacteristicProperties as P
 from bless.backends.bluezdbus.dbus.application import BlueZGattApplication
@@ -98,7 +99,11 @@ class Proxy:
             msg = "real device not advertising (is something else connected to it?)"
             raise ProxyError(msg)
         self.real = BleakClient(dev, timeout=120)
-        await self.real.connect()
+        try:
+            await self.real.connect()
+        except (TimeoutError, BleakError) as e:
+            msg = f"could not connect to {addr}: {e!r}"
+            raise ProxyError(msg) from e
         log.info("connected to real device %s", addr)
 
     async def _mirror(self) -> None:
